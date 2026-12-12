@@ -8,7 +8,7 @@ from typing import Callable
 
 from piz_core.const import ErrorCode
 from piz_core.deco import validate_types
-from piz_core.util.reflect import method_kind, get_func_path
+from piz_core.util.reflect import method_kind, func_path
 
 
 @validate_types
@@ -35,5 +35,5 @@ def func_identity(func: Callable) -> int:
         return hash((id(_self), id(_func)))
     # 处理 functools.partial —— 用 isinstance 让 IDE 正确推断类型
     elif isinstance(func, functools.partial):
-        raise TypeError(ErrorCode.S_232.format_message(get_func_path(func)))
+        raise TypeError(ErrorCode.S_232.format_message(func_path(func)))
     return id(func)

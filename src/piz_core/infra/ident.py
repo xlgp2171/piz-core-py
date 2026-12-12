@@ -1,6 +1,6 @@
 """ 标识组件
 
-:version: 0.2.260814
+:version: 0.3.261212
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Final, Annotated
 from piz_core.const import ErrorCode
 from piz_core.deco import validate_types
 from piz_core.setting import Settings
-from piz_core.util import Range, get_class_path
+from piz_core.util import Range, class_path
 
 
 # 2018-01-01 00:00:00
@@ -70,19 +70,19 @@ class Identity:
         if self.custom >> _BW_CUSTOM:
             # 位宽不正确
             raise ValueError(ErrorCode.P_431.format_message(
-                "custom", _BW_CUSTOM, f",\tfunc: {get_class_path(self)}"))
+                "custom", _BW_CUSTOM, f",\tclass: {class_path(self)}"))
         elif self.sequence >> _BW_SEQUENCE:
             # 位宽不正确
             raise ValueError(ErrorCode.P_431.format_message(
-                "sequence", _BW_SEQUENCE, f",\tfunc: {get_class_path(self)}"))
+                "sequence", _BW_SEQUENCE, f",\tclass: {class_path(self)}"))
         elif self.timestamp >> _BW_TIMESTAMP:
             # 位宽不正确
             raise ValueError(ErrorCode.P_431.format_message(
-                "timestamp", _BW_TIMESTAMP, f",\tfunc: {get_class_path(self)}"))
+                "timestamp", _BW_TIMESTAMP, f",\tclass: {class_path(self)}"))
         elif self.version >> _BW_VERSION:
             # 位宽不正确
             raise ValueError(ErrorCode.P_431.format_message(
-                "version", _BW_VERSION, f",\tfunc: {get_class_path(self)}"))
+                "version", _BW_VERSION, f",\tclass: {class_path(self)}"))
 
     @property
     def real_timestamp(self) -> int:
@@ -115,11 +115,11 @@ class IdFactory:
         if custom >> _BW_CUSTOM:
             # 位宽不正确
             raise ValueError(ErrorCode.P_431.format_message(
-                "custom", _BW_CUSTOM, f",\tfunc: {get_class_path(self)}"))
+                "custom", _BW_CUSTOM, f",\tclass: {class_path(self)}"))
         if version >> _BW_VERSION:
             # 位宽不正确
             raise ValueError(ErrorCode.P_431.format_message(
-                "version", _BW_VERSION, f",\tfunc: {get_class_path(self)}"))
+                "version", _BW_VERSION, f",\tclass: {class_path(self)}"))
         self._lock = threading.Lock()
         # 最后时间戳
         self._last_timestamp = -1
@@ -213,9 +213,9 @@ class _IdGenerator:
     def __init__(self):
         self._builder_cache: dict[int, IdBuilder] = {}
         self._lock = threading.Lock()
-        self._default_builder = self.get_builder(Settings.node_id, _VERSION)
+        self._default_builder = self.builder(Settings.node_id, _VERSION)
 
-    def get_builder(self, custom: int, version: int = _VERSION) -> IdBuilder:
+    def builder(self, custom: int, version: int = _VERSION) -> IdBuilder:
         """ 创建预绑定业务码的构建器
 
         :param custom: 自定义/业务码

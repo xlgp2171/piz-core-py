@@ -1,6 +1,6 @@
 """ 验证（validate）处理工具
 
-:version: 0.2.260824
+:version: 0.3.261212
 """
 
 from abc import ABC, abstractmethod
@@ -47,10 +47,10 @@ class BaseConstraint(ABC):
             if type(value) in (int, float):
                 return value
             else:
-                from piz_core.util.reflect import get_class_path
+                from piz_core.util.reflect import class_path
                 # 类型不匹配
                 raise TypeError(ErrorCode.P_310.format_message(
-                    "int; float", get_class_path(value), f",\targs: {name}{error_hint}"))
+                    "int; float", class_path(value), f",\targs: {name}{error_hint}"))
         # 参数未找到
         raise ValueError(ErrorCode.P_101.format_message(name, error_hint))
 
@@ -312,11 +312,11 @@ def validate_type(value: Any, expected: Any, *, error_hint: str = "", strict: bo
     """
     # 若有异常则抛出
     if not _check_type(value, expected, strict=strict):
-        from piz_core.util.reflect import get_class_path
+        from piz_core.util.reflect import class_path
         # 期望类型名称
-        expected_name = get_class_path(expected) if isinstance(expected, type) else str(expected)
+        expected_name = class_path(expected) if isinstance(expected, type) else str(expected)
         # 类型不匹配
-        raise TypeError(ErrorCode.P_310.format_message(expected_name, get_class_path(value), str(error_hint)))
+        raise TypeError(ErrorCode.P_310.format_message(expected_name, class_path(value), str(error_hint)))
 
 def validate_constraint(value: str, annotation: Any, arguments: dict[str, Any], *, error_hint: str = ""):
     """ 验证参数对应的值是否符合约束

@@ -1,6 +1,6 @@
 """ 加密解密（crypto）处理工具
 
-:version: 0.2.260706
+:version: 0.3.261119
 """
 import base64
 import hashlib
@@ -26,7 +26,7 @@ def to_base64_as_string(value: str | bytes, encoding: str | None = None) -> str:
     :param value: 字符串或字节流
     :param encoding: 转码格式（默认系统编码）
     """
-    encoding = encoding if encoding else sys.getdefaultencoding()
+    encoding = encoding or sys.getdefaultencoding()
 
     if isinstance(value, str):
         value = value.encode(encoding)
@@ -45,5 +45,4 @@ def from_base64_as_string(value: str, encoding: str | None = None) -> str:
     :param value: base64字符串
     :param encoding: 转码格式（默认系统编码）
     """
-    return from_base64_as_stream(value).decode(
-        encoding if encoding else sys.getdefaultencoding())
+    return from_base64_as_stream(value).decode(encoding or sys.getdefaultencoding())

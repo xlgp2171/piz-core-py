@@ -1788,30 +1788,30 @@ class TestIdentity(unittest.TestCase):
 
 # util/reflect工具测试
 class TestReflect(unittest.TestCase):
-    def test_get_func_path(self):
-        """覆盖 get_func_path 全部参数分支与异常/兜底路径"""
+    def test_func_path(self):
+        """覆盖 func_path 全部参数分支与异常/兜底路径"""
         mod = _sample_func.__module__
         # func=None -> 返回 "unknown"
-        self.assertEqual(reflect.get_func_path(None), "unknown")
+        self.assertEqual(reflect.func_path(None), "unknown")
         # 普通函数 -> module.func_name
-        self.assertEqual(reflect.get_func_path(_sample_func), f"{mod}._sample_func")
+        self.assertEqual(reflect.func_path(_sample_func), f"{mod}._sample_func")
         # lambda -> 包含模块名，以 "<lambda>" 结尾
         # 注：若 lambda 定义在方法内部，qualname 会包含 <locals> 前缀
-        path = reflect.get_func_path(lambda x: x)
+        path = reflect.func_path(lambda x: x)
         self.assertTrue(path.endswith("<lambda>"), f"Expected suffix '<lambda>', got {path}")
         # 类方法（未绑定）-> module.Class.method
-        self.assertEqual(reflect.get_func_path(Sample.reset), f"{mod}.Sample.reset")
+        self.assertEqual(reflect.func_path(Sample.reset), f"{mod}.Sample.reset")
         # 静态方法 -> module.Class.method
-        self.assertEqual(reflect.get_func_path(Sample.static_method), f"{mod}.Sample.static_method")
+        self.assertEqual(reflect.func_path(Sample.static_method), f"{mod}.Sample.static_method")
         # 实例方法（绑定后）-> 只有 __name__，返回 module.method
         # 注意：若希望返回 module.Class.method，需在实现中通过 func.__func__.__qualname__ 提取
-        self.assertEqual(reflect.get_func_path(Sample("").reset), f"{mod}.Sample.reset")
+        self.assertEqual(reflect.func_path(Sample("").reset), f"{mod}.Sample.reset")
         # 类对象本身 -> module.Class（类对象有 __qualname__，走首分支）
-        self.assertEqual(reflect.get_func_path(Sample), f"{mod}.Sample")
+        self.assertEqual(reflect.func_path(Sample), f"{mod}.Sample")
         # 可调用对象实例 -> module.Class.__call__
-        self.assertEqual(reflect.get_func_path(CallableObj()), f"{mod}.CallableObj.__call__")
+        self.assertEqual(reflect.func_path(CallableObj()), f"{mod}.CallableObj.__call__")
         # 不可调用对象 -> 最终兜底 <unresolvable:...>
-        result = reflect.get_func_path(NotCallable())
+        result = reflect.func_path(NotCallable())
         self.assertTrue(result.startswith("<unresolvable:"), f"Unexpected result: {result}")
 
     def test_method_kind(self):
@@ -2101,7 +2101,7 @@ class TestReflect(unittest.TestCase):
         with self.subTest("空列表"):
             self.assertFalse(reflect.has_args_param([]))
 
-    def test_get_return_annotation(self):
+    def test_return_annotation(self):
         def func1() -> int:
             pass
         def func2() -> str:
@@ -2113,22 +2113,22 @@ class TestReflect(unittest.TestCase):
         def func5() -> None:
             pass
         # 正常获取返回注解（内置类型）
-        self.assertEqual(reflect.get_return_annotation(func1), int)
-        self.assertEqual(reflect.get_return_annotation(func2), str)
+        self.assertEqual(reflect.return_annotation(func1), int)
+        self.assertEqual(reflect.return_annotation(func2), str)
         # 无返回注解 -> inspect.Signature.empty
-        self.assertEqual(reflect.get_return_annotation(func3), inspect.Signature.empty)
+        self.assertEqual(reflect.return_annotation(func3), inspect.Signature.empty)
         # 字符串注解，eval_str=True -> 解析为真实类型
-        self.assertEqual(reflect.get_return_annotation(func4, eval_str=True), int)
+        self.assertEqual(reflect.return_annotation(func4, eval_str=True), int)
         # 字符串注解，eval_str=False -> 保持字符串不解析
-        self.assertEqual(reflect.get_return_annotation(func4, eval_str=False), "int")
+        self.assertEqual(reflect.return_annotation(func4, eval_str=False), "int")
         # -> None 的返回注解：inspect.signature 直接返回 None（不是 type(None)）
         # 注：这与 is_expected_annotation 内部把 None 转成 type(None) 的处理不同。
-        self.assertEqual(reflect.get_return_annotation(func5), None)
+        self.assertEqual(reflect.return_annotation(func5), None)
         # 异常：eval_str=True 且注解中的名字无法解析 -> NameError
         def bad_func() -> "UndefinedName":
             pass
         with self.assertRaises(NameError):
-            reflect.get_return_annotation(bad_func, eval_str=True)
+            reflect.return_annotation(bad_func, eval_str=True)
 
     def test_get_doc_description(self):
         # 测试 get_doc_description：提取函数描述，不含参数字段
@@ -2147,7 +2147,7 @@ class TestReflect(unittest.TestCase):
         ]
         for doc, expected in cases:
             with self.subTest(doc=doc):
-                result = reflect.get_func_doc(make_func(doc))
+                result = reflect.func_doc(make_func(doc))
                 self.assertEqual(result, expected)
 
     def test_get_field_doc(self):
@@ -2187,7 +2187,7 @@ class TestReflect(unittest.TestCase):
         for doc, name, kind, expected in cases:
             with self.subTest(doc=doc, name=name, kind=kind):
                 func = make_func(doc)
-                result = reflect.get_field_doc(func, name, kind)
+                result = reflect.field_doc(func, name, kind)
                 self.assertEqual(result, expected)
 
 
@@ -2205,17 +2205,17 @@ class TestSerialization(unittest.TestCase):
         # 清理临时测试目录
         shutil.rmtree(self.temp_dir, ignore_errors=True)
 
-    def test_read_object_and_dump_object(self):
-        # 测试 dump_object 的 data 参数和 kwargs
+    def test_read_object_and_write_object(self):
+        # 测试 write_object 的 data 参数和 kwargs
         obj = {"key": "value", "num": 42}
         pickle_file = os.path.join(self.temp_dir, "test.pkl")
-        serialization.dump_object(pickle_file, obj, protocol=pickle.HIGHEST_PROTOCOL)
+        serialization.write_object(pickle_file, obj, protocol=pickle.HIGHEST_PROTOCOL)
         # 测试 read_object 的 value 参数和 kwargs
         result = serialization.read_object(pickle_file, encoding="ASCII")
         self.assertEqual(result, obj)
         # 测试复杂对象
         complex_obj = [1, 2, {"nested": True}]
-        serialization.dump_object(pickle_file, complex_obj)
+        serialization.write_object(pickle_file, complex_obj)
         self.assertEqual(serialization.read_object(pickle_file), complex_obj)
 
     def test_dataclass_values(self):
@@ -2247,7 +2247,7 @@ class TestSerialization(unittest.TestCase):
 class TestSystem(unittest.TestCase):
     def test_get_caller_info(self):
         # 测试 get_caller_info 返回调用者的栈帧摘要
-        info = system.get_caller_info()
+        info = system.caller_info()
         self.assertIsInstance(info, traceback.FrameSummary)
         self.assertIsNotNone(info.filename)
         self.assertIsNotNone(info.lineno)
@@ -2258,7 +2258,7 @@ class TestSystem(unittest.TestCase):
 
     def test_get_caller_frame(self):
         # 测试 get_caller_frame 返回调用者的活跃帧对象
-        frame = system.get_caller_frame()
+        frame = system.caller_frame()
         self.assertIsInstance(frame, types.FrameType)
         # 验证可以访问局部变量
         self.assertIn("self", frame.f_locals)
@@ -2266,7 +2266,7 @@ class TestSystem(unittest.TestCase):
         self.assertEqual(frame.f_code.co_name, "test_get_caller_frame")
         # 模拟 inspect.currentframe() 返回 None
         with patch("piz_core.util.system.inspect.currentframe", return_value=None):
-            result = system.get_caller_frame()
+            result = system.caller_frame()
             self.assertIsNone(result)
 
 

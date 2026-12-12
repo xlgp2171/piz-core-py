@@ -1,6 +1,6 @@
 """ 记录器组件
 
-:version: 0.3.260819
+:version: 0.3.261115
 """
 from __future__ import annotations
 
@@ -114,7 +114,7 @@ class _LogBaseHandler(logging.Handler):
 
     def _payload_filter(self, record: logging.LogRecord) -> bool:
         # 若无消息则不输出
-        if is_blank(s := default_string(record.msg)):
+        if is_blank(s := default_string(record.msg, strip=True)):
             return False
         self._lpd = LogPayload(s)
         # 若是发布模式则数据不往下传递

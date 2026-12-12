@@ -1,6 +1,6 @@
 """ 事件监听发布组件
 
-:version: 0.3.260824
+:version: 0.3.261212
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from typing import Any, Callable, TypeVar, Final
 from piz_core.const import CORE_TAG, NAMESPACE, SysTag
 from piz_core.deco import validate_types
 from piz_core.infra.logger import LogPayload
-from piz_core.util import current_time_millis, get_func_path, get_class_path, dump_json
+from piz_core.util import current_time_millis, func_path, class_path, dump_json
 
 # 捕获返回值类型
 T = TypeVar("T")
@@ -32,7 +32,7 @@ class BaseEvent:
         return dump_json(asdict(self))
 
     def __repr__(self):
-        return f"[{get_class_path(self)}]timestamp: {self.timestamp}"
+        return f"[{class_path(self)}]timestamp: {self.timestamp}"
 
 
 
@@ -53,8 +53,8 @@ class _EventBus:
             self._listeners[event_type].append(ref_listener_func)
             listener_func = ref_listener_func()
             logger.info(LogPayload.encode(
-                SysTag.SYSTEM, f"{CORE_TAG}Registered listener,\tevent: {get_class_path(event_type)},\t"
-                               f"func: {get_func_path(listener_func)}"))
+                SysTag.SYSTEM, f"{CORE_TAG}Registered listener,\tevent: {class_path(event_type)},\t"
+                               f"func: {func_path(listener_func)}"))
 
     @validate_types
     def unregister(self, event_type: type[T], listener_func: Callable[[T], Any]):
@@ -69,7 +69,7 @@ class _EventBus:
                 if (func := ref()) is not None and func == listener_func:
                     listeners.remove(ref)
                     logger.info(LogPayload.encode(SysTag.SYSTEM,f"{CORE_TAG}Unregistered listener,"
-                                f"\tevent: {get_class_path(event_type)},\tfunc: {get_func_path(listener_func)}"))
+                                f"\tevent: {class_path(event_type)},\tfunc: {func_path(listener_func)}"))
                     break
             # 尝试清空类型键
             if not listeners:
@@ -93,8 +93,8 @@ class _EventBus:
                         func(event)
                     except Exception:
                         logger.error(LogPayload.encode(
-                            SysTag.ERROR, f"Error in listener,\tevent: {get_class_path(event_type)},\t"
-                                          f"func: {get_func_path(func)}"), exc_info=True)
+                            SysTag.ERROR, f"Error in listener,\tevent: {class_path(event_type)},\t"
+                                          f"func: {func_path(func)}"), exc_info=True)
                 # 清理死引用，否则会越积越多
                 for ref in removed:
                     listeners.remove(ref)

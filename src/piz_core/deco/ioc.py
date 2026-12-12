@@ -1,6 +1,6 @@
 """ 依赖注入装饰器
 
-:version: 0.3.260903
+:version: 0.3.261212
 """
 import inspect
 from functools import wraps
@@ -44,21 +44,21 @@ def inject(target_func: F) -> F:
                 qualifier = next((element for element in metadata if isinstance(element, Qualifier)), None)
                 # 若都未配置，则异常
                 if prop is None and qualifier is None:
-                    from piz_core.util import get_func_path
+                    from piz_core.util import func_path
                     # 注解缺失
-                    raise ValueError(ErrorCode.P_211.format_message(get_func_path(target_func), _name))
+                    raise ValueError(ErrorCode.P_211.format_message(func_path(target_func), _name))
                 # 优先获取配置中的值
-                instance_name = str(prop.get_value()) if prop is not None else qualifier.name
+                instance_name = str(prop.value()) if prop is not None else qualifier.name
                 # 按照实际类型和指定名称进行匹配
                 if (instance := _try_resolve(None, instance_name, _value)) is None:
                     continue
                 # 命中后再校验类型（real_type 可能是泛型别名）
                 if isinstance(real_type, type) and not isinstance(instance, real_type):
-                    from piz_core.util import get_class_path, get_func_path
+                    from piz_core.util import class_path, func_path
                     # 类型不匹配
-                    error_hint = f",\tfunc: {get_func_path(target_func)},\targs: {_name}"
+                    error_hint = f",\tfunc: {func_path(target_func)},\targs: {_name}"
                     raise TypeError(ErrorCode.P_310.format_message(
-                        get_class_path(real_type), get_class_path(instance), error_hint))
+                        class_path(real_type), class_path(instance), error_hint))
             else:
                 # 按照类型和参数名称进行匹配
                 if (instance := _try_resolve(annotation, _name, _value)) is None:
@@ -110,7 +110,7 @@ def component(target_cls: type | None = None, /, *, name: str | None = None, sco
             _assemble(instance := cls(), hook_funcs)
             return instance
         # 实例化并注册（ensure幂等：同名已注册时复用已有实例，不会重复实例化）
-        container.ensure(name if name else decapitalize(cls.__name__), _new_instance, cls, scope)
+        container.ensure(name or decapitalize(cls.__name__), _new_instance, cls, scope)
         # 返回原类，不影响继承、直接实例化等正常使用
         return cls
     # 如果target_cls不是None，说明是直接使用无参装饰器

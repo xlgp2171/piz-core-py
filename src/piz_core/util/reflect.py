@@ -1,13 +1,15 @@
 """ 系统（system）处理工具
 
-:version: 0.3.260825
+:version: 0.3.261212
 """
 import re
 from inspect import signature, Parameter, Signature, ismethod, getdoc, getmro
 from types import MappingProxyType
 from typing import Callable, ParamSpec, TypeVar, Any, Iterator, Iterable, Literal
 
+from piz_core.const import UNKNOWN_TAG
 from piz_core.deco import validate_types
+from piz_core.util.system import caller_frame
 from piz_core.util.prim import default_string
 
 # 捕获任意参数签名
@@ -25,7 +27,7 @@ _RE_FIRST_FIELD = re.compile(r"^\s*:(?:param|raises|return|returns|rtype|yield|y
 """ 描述与字段的分割正则 """
 
 
-def get_func_path(func: Callable | None) -> str:
+def func_path(func: Callable | None) -> str:
     """ 安全获取函数的完整限定名
 
     - 类方法/静态方法/实例方法: 模块名.类名.方法名
@@ -33,7 +35,7 @@ def get_func_path(func: Callable | None) -> str:
     - 可调用对象实例: 模块名.类名.__call__
     """
     if func is None:
-        return "unknown"
+        return UNKNOWN_TAG
     # 标准函数/方法：__module__.__qualname__
     module = getattr(func, "__module__", None)
     # 直接输出模块.类.方法
@@ -61,7 +63,12 @@ def get_func_path(func: Callable | None) -> str:
     # 未知对象
     return f"<unresolvable:{type(func).__name__}:{id(func)}>"
 
-def get_class_path(value: object | type) -> str:
+def func_name() -> str:
+    """ 获取当前调用函数名称
+    """
+    return frame.f_code.co_name if (frame := caller_frame()) else ""
+
+def class_path(value: object | type) -> str:
     """ 获取类型路径名称
     """
     cls = value if isinstance(value, type) else type(value)
@@ -219,8 +226,9 @@ def has_args_param(params: Iterable[Parameter]) -> bool:
     """
     return any(param.kind is Parameter.VAR_POSITIONAL for param in params)
 
+
 @validate_types
-def get_return_annotation(func: Callable[P, T], /, *, eval_str: bool = True) -> Any:
+def return_annotation(func: Callable[P, T], /, *, eval_str: bool = True) -> Any:
     """ 获取函数的返回值类型
 
     :param func: 被检查的目标函数（可调用对象），仅限位置传参
@@ -229,7 +237,7 @@ def get_return_annotation(func: Callable[P, T], /, *, eval_str: bool = True) -> 
     return signature(func, eval_str=eval_str).return_annotation
 
 @validate_types
-def get_func_doc(func: Callable) -> str:
+def func_doc(func: Callable) -> str:
     """ 获取方法本身的注释（含特性说明，不含参数、异常、返回）
     """
     # 获取方法全部注释
@@ -240,7 +248,7 @@ def get_func_doc(func: Callable) -> str:
     return default_string(doc[: matched.start()] if matched else doc, strip=True)
 
 @validate_types
-def get_field_doc(func: Callable, name: str, kind: Literal["param", "raises", "return"] = "param") -> str:
+def field_doc(func: Callable, name: str, kind: Literal["param", "raises", "return"] = "param") -> str:
     """获取指定参数或异常的注释（支持注释换行续写）
 
     :param func: 函数对象

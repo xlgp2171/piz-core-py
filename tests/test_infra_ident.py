@@ -75,25 +75,25 @@ class TestIdGenerator(unittest.TestCase):
 
     def test_get_builder_returns_id_builder(self):
         """get_builder 应返回 IdBuilder 实例"""
-        builder = id_generator.get_builder(1)
+        builder = id_generator.builder(1)
         self.assertIsInstance(builder, IdBuilder)
 
     def test_get_builder_caching(self):
         """相同参数的 get_builder 调用应返回同一缓存实例"""
-        builder1 = id_generator.get_builder(20)
-        builder2 = id_generator.get_builder(20)
+        builder1 = id_generator.builder(20)
+        builder2 = id_generator.builder(20)
         self.assertIs(builder1, builder2)
 
     def test_builder_next_id_returns_positive_integer(self):
         """IdBuilder.next_id 应返回正整数"""
-        builder = id_generator.get_builder(3)
+        builder = id_generator.builder(3)
         id_val = builder.next_id()
         self.assertIsInstance(id_val, int)
         self.assertGreater(id_val, 0)
 
     def test_builder_next_id_monotonic_increasing(self):
         """同一 Builder 连续生成的 ID 应递增"""
-        builder = id_generator.get_builder(4)
+        builder = id_generator.builder(4)
         id1 = builder.next_id()
         id2 = builder.next_id()
         self.assertLess(id1, id2)
@@ -101,15 +101,15 @@ class TestIdGenerator(unittest.TestCase):
     def test_builder_factory_parse_custom_field(self):
         """通过 builder 生成的 ID，其 custom 字段应与创建时一致"""
         custom_val = 15
-        builder = id_generator.get_builder(custom_val)
+        builder = id_generator.builder(custom_val)
         id_val = builder.next_id()
         identity = builder.factory.parse(id_val, ignore_version=True)
         self.assertEqual(identity.custom, custom_val)
 
     def test_different_builders_different_customs(self):
         """不同 custom 的 builder 应生成不同 custom 字段的 ID"""
-        builder_a = id_generator.get_builder(5)
-        builder_b = id_generator.get_builder(10)
+        builder_a = id_generator.builder(5)
+        builder_b = id_generator.builder(10)
 
         id_a = builder_a.next_id()
         id_b = builder_b.next_id()
@@ -124,7 +124,7 @@ class TestIdGenerator(unittest.TestCase):
         """custom 边界值 0 和 63 应正常工作"""
         for custom in [0, 63]:
             with self.subTest(custom=custom):
-                builder = id_generator.get_builder(custom)
+                builder = id_generator.builder(custom)
                 id_val = builder.next_id()
                 identity = builder.factory.parse(id_val, ignore_version=True)
                 self.assertEqual(identity.custom, custom)
@@ -132,11 +132,11 @@ class TestIdGenerator(unittest.TestCase):
     def test_invalid_custom_raises_value_error(self):
         """custom 超出 6 位位宽（>=64）应抛出 ValueError"""
         with self.assertRaises(ValueError):
-            id_generator.get_builder(64)
+            id_generator.builder(64)
 
     def test_builder_factory_parse_version_field(self):
         """指定 version 的 builder 生成的 ID，version 字段应正确"""
-        builder = id_generator.get_builder(1, version=2)
+        builder = id_generator.builder(1, version=2)
         id_val = builder.next_id()
         identity = builder.factory.parse(id_val, ignore_version=False)
         self.assertEqual(identity.version, 2)
@@ -144,18 +144,18 @@ class TestIdGenerator(unittest.TestCase):
     def test_invalid_version_raises_value_error(self):
         """version 超出 3 位位宽（>=8）应抛出 ValueError"""
         with self.assertRaises(ValueError):
-            id_generator.get_builder(60, version=9)
+            id_generator.builder(60, version=9)
 
     def test_parse_version_mismatch_raises(self):
         """默认解析器解析不同 version 的 ID 应抛出 ValueError"""
-        builder_v2 = id_generator.get_builder(1, version=2)
+        builder_v2 = id_generator.builder(1, version=2)
         id_val = builder_v2.next_id()
         with self.assertRaises(ValueError):
             id_generator.parse(id_val)
 
     def test_sequence_increment_within_same_millisecond(self):
         """同一毫秒内连续生成 ID，sequence 应递增"""
-        builder = id_generator.get_builder(0)
+        builder = id_generator.builder(0)
         ids = [builder.next_id() for _ in range(30)]
         identities = [builder.factory.parse(i, ignore_version=True) for i in ids]
 
@@ -186,7 +186,7 @@ class TestIdGenerator(unittest.TestCase):
 
     def test_concurrent_same_builder_uniqueness(self):
         """多线程共享同一 Builder 并发生成 ID，应保证唯一性"""
-        builder = id_generator.get_builder(7)
+        builder = id_generator.builder(7)
         results = []
         lock = threading.Lock()
         num_threads = 8
@@ -213,7 +213,7 @@ class TestIdGenerator(unittest.TestCase):
         ids_per_thread = 50
 
         def generate(custom):
-            builder = id_generator.get_builder(custom)
+            builder = id_generator.builder(custom)
             local_ids = [builder.next_id() for _ in range(ids_per_thread)]
             with lock:
                 results.extend(local_ids)
@@ -267,7 +267,7 @@ class TestIdGenerator(unittest.TestCase):
                 identity1 = id_generator.parse(id1)
                 self.assertEqual(identity1.version, 1)
                 # 获取 builder 并生成
-                builder = id_generator.get_builder(thread_id % 64)
+                builder = id_generator.builder(thread_id % 64)
                 id2 = builder.next_id()
                 identity2 = builder.factory.parse(id2, ignore_version=True)
                 self.assertEqual(identity2.custom, thread_id % 64)
@@ -287,7 +287,7 @@ class TestIdGenerator(unittest.TestCase):
 
     def test_high_concurrent_throughput(self):
         """高并发压力测试：短时间内大量生成，验证无重复"""
-        builder = id_generator.get_builder(42)
+        builder = id_generator.builder(42)
         results = []
         lock = threading.Lock()
         num_threads = 16
@@ -318,7 +318,7 @@ class TestIdGenerator(unittest.TestCase):
         num_threads = 20
 
         def get_builder():
-            builder = id_generator.get_builder(33)
+            builder = id_generator.builder(33)
             with lock:
                 instances.append(builder)
         threads = [threading.Thread(target=get_builder) for _ in range(num_threads)]

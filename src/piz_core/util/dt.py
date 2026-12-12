@@ -1,6 +1,6 @@
 """ 日期时间（datetime）处理工具
 
-:version: 0.3.261109
+:version: 0.3.261202
 """
 import calendar
 import threading
@@ -102,7 +102,7 @@ class StopWatch:
         # 任务名称不存在则计时器未启动
         if not self.is_running():
             # 计时器未启动
-            raise RuntimeError(ErrorCode.S_222.message)
+            raise RuntimeError(ErrorCode.S_222.format_message())
         from piz_core.util.prim import default_string
         # 当前耗费的毫秒数
         self._last_ms = self._perf_ms() - self._start_ms

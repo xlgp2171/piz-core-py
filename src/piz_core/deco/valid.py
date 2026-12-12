@@ -1,6 +1,6 @@
 """ 验证装饰器
 
-:version: 0.3.260903
+:version: 0.3.261212
 """
 from functools import wraps
 from typing import TypeVar, Callable, Any, overload, cast
@@ -31,16 +31,16 @@ def validate_types(target_func: F | None = None, /, *, strict: bool = True) -> C
         def _wrapper(*args: Any, **kwargs: Any) -> Any:
             # 全局开关
             if Settings.validate_types_enabled:
-                from piz_core.util import iter_arguments, validate_type, validate_constraint, get_func_path
+                from piz_core.util import iter_arguments, validate_type, validate_constraint, func_path
                 # 全局设置
                 _strict = Settings.validate_types_strict
                 # 处理每个参数
                 for _name, annotation, _value, arguments in iter_arguments(func, *args, **kwargs):
                     # 验证参数和类型
-                    validate_type(_value, annotation, error_hint=f",\tfunc: {get_func_path(func)},\targs: {_name}",
-                                  strict=strict if _strict is None else _strict)
+                    validate_type(_value, annotation, error_hint=f",\tfunc: {func_path(func)},\targs: {_name}",
+                                  strict=_strict or strict)
                     # 验证取值范围（针对Annotated类型）
-                    validate_constraint(annotation, _name, arguments, error_hint=f",\tfunc: {get_func_path(func)}")
+                    validate_constraint(annotation, _name, arguments, error_hint=f",\tfunc: {func_path(func)}")
             return func(*args, **kwargs)
         return cast(F, _wrapper)
     # 如果target_func不是None，说明是直接使用无参装饰器

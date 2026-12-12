@@ -17,7 +17,7 @@ from piz_core.const import CORE_TAG, ErrorCode, SysTag
 from piz_core.infra.logger import LogPayload
 from piz_core.infra.ioc import Injected
 from piz_core.util import bind_arguments, map_row, build_sql_and_params, method_unavailable_exception, LazyMessage, \
-    get_func_path, get_class_path
+    func_path, class_path
 
 
 # 捕获任意参数签名
@@ -109,10 +109,10 @@ class MapperMeta(type):
                     cls._statements[member_name] = stmt
                     setattr(cls, member_name, mcs._build_executor(member, stmt))
                     logger.debug(LazyMessage(lambda: LogPayload.encode(SysTag.SYSTEM,
-                        f"{CORE_TAG}Wrapping method with executor,\t\n\tfunc: {get_func_path(member)}")))
+                        f"{CORE_TAG}Wrapping method with executor,\t\n\tfunc: {func_path(member)}")))
                 else:
                     logger.warning(LogPayload.encode(SysTag.WARN,
-                        f"{CORE_TAG}Statement invalid,\tfunc: {get_func_path(member)},\tattr: {member_name}"))
+                        f"{CORE_TAG}Statement invalid,\tfunc: {func_path(member)},\tattr: {member_name}"))
         return cls
 
     @classmethod
@@ -138,12 +138,11 @@ class MapperMeta(type):
             # 若stmt是SqlStatement
             if isinstance(stmt, Statement):
                 # 执行操作
-                return stmt.executor(self._impl, stmt, hint=f",\tfunc: {get_func_path(func)}").execute(arguments)
+                return stmt.executor(self._impl, stmt, hint=f",\tfunc: {func_path(func)}").execute(arguments)
             else:
                 # 没有匹配的类型
                 raise TypeError(ErrorCode.P_310.format_message(
-                    get_class_path(Statement), get_class_path(stmt),
-                    f",\ttarget class: {get_class_path(self)}"))
+                    class_path(Statement), class_path(stmt), f",\ttarget class: {class_path(self)}"))
         return _executor
 
 
@@ -204,7 +203,7 @@ class SqlExecutor(Executor[SqlDatabase, SqlStatement]):
         if not isinstance(self._db, SqlDatabase):
             # 类型不匹配
             raise TypeError(ErrorCode.S_231.format_message(
-                get_class_path(SqlDatabase), get_class_path(self._db), self._hint))
+                class_path(SqlDatabase), class_path(self._db), self._hint))
 
     def execute(self, arguments: dict[str, Any]) -> Any:
         """ 根据参数字典执行DB接口
@@ -224,7 +223,7 @@ class SqlExecutor(Executor[SqlDatabase, SqlStatement]):
                 if not isinstance(params, tuple):
                     # 查询操作不支持类型
                     raise TypeError(ErrorCode.P_310.format_message(
-                        get_class_path(tuple), get_class_path(params), f",\top: {DbOp.SELECT}{self._hint}"))
+                        class_path(tuple), class_path(params), f",\top: {DbOp.SELECT}{self._hint}"))
                 # 根据返回数据量设置映射数据
                 if self._stmt.many:
                     # 集合数据查询
@@ -243,4 +242,4 @@ class SqlExecutor(Executor[SqlDatabase, SqlStatement]):
                     sql, params) if isinstance(params, list) else self._db.execute(sql, params)
             case _:
                 # 没有匹配的操作枚举
-                raise TypeError(ErrorCode.P_321.format_message(self._stmt.op, get_class_path(DbOp), self._hint))
+                raise TypeError(ErrorCode.P_321.format_message(self._stmt.op, class_path(DbOp), self._hint))

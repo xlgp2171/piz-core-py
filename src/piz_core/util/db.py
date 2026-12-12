@@ -1,6 +1,6 @@
 """ 数据库相关处理工具
 
-:version: 0.3.261109
+:version: 0.3.261212
 """
 import inspect
 import re
@@ -10,7 +10,7 @@ from piz_core.const import ErrorCode
 from piz_core.deco import validate_types
 from piz_core.util.ser import dataclass_values
 from piz_core.util.valid import is_param_object
-from piz_core.util.reflect import get_class_path, get_parameters, has_kwargs_param
+from piz_core.util.reflect import class_path, get_parameters, has_kwargs_param
 from piz_core.util.prim import regex_extract_all
 from piz_core.util.coll import deep_get, extract_value
 
@@ -55,7 +55,7 @@ def _to_row(item: Any, *, error_hint: str = "") -> tuple:
     if is_param_object(item):
         return tuple(vars(item).values())
     # 类型不持支
-    raise TypeError(ErrorCode.P_311.format_message(get_class_path(item), error_hint))
+    raise TypeError(ErrorCode.P_311.format_message(class_path(item), error_hint))
 
 @validate_types
 def build_sql_and_params(sql: str, arguments: dict[str, Any], *, error_hint: str = "") -> tuple[str, list | tuple]:
@@ -160,7 +160,7 @@ def map_row(value: dict | None, res_type: type[T] | None, *, strict: bool = Fals
                        for name, param in params.items()}
             # 构造函数不匹配
             raise TypeError(ErrorCode.P_105.format_message(
-                get_class_path(res_type), _params, value, error_hint)) from e
+                class_path(res_type), _params, value, error_hint)) from e
     # 跳过__init__直接实例化，设置每个属性
     instance = object.__new__(res_type)
     # 直接设置到对象中

@@ -1,6 +1,6 @@
 """ 控制反转组件
 
-:version: 0.3.260903
+:version: 0.3.261212
 """
 from __future__ import annotations
 
@@ -19,9 +19,8 @@ from typing import Any, Callable, TypeVar, overload, Generic, Final
 from piz_core.const import CORE_TAG, ErrorCode, ConfigConstant, NAMESPACE, SysTag
 from piz_core.deco import validate_types
 from piz_core.infra.logger import LogPayload
-from piz_core.util import get_class_path, real_path, is_file, get_resource_as_stream, get_nested, dict_deep_merge, \
-    current_time_millis, method_unavailable_exception, path_stat, LazyMessage
-
+from piz_core.util import class_path, real_path, is_file, get_resource_as_stream, get_nested, dict_deep_merge, \
+    current_time_millis, method_unavailable_exception, path_stat, LazyMessage, map_row
 
 # 捕获返回值类型
 T = TypeVar("T")
@@ -72,7 +71,7 @@ class _Container:
                     _v = name_to_type.get(name), TYPE_CALLABLE
                 else:
                     _v = instance_or_func, TYPE_INSTANCE
-                result[name] = get_class_path(_v[0]), _v[1]
+                result[name] = class_path(_v[0]), _v[1]
             return MappingProxyType(result)
 
     def _get_instance(self, name: str) -> Any:
@@ -85,7 +84,7 @@ class _Container:
             instance = _instance() if isinstance(_instance, Callable) else _instance
             logger.debug(LazyMessage(
                 lambda: LogPayload.encode(SysTag.SYSTEM,
-                    f"{CORE_TAG}Resolve instance,\t\n\tname: {name},\t\n\tclass: {get_class_path(instance)}")))
+                    f"{CORE_TAG}Resolve instance,\t\n\tname: {name},\t\n\tclass: {class_path(instance)}")))
             return instance
         return None
 
@@ -134,7 +133,7 @@ class _Container:
                     # 是否忽略异常
                     if not ignore_errors:
                         # 类型无法匹配
-                        raise TypeError(ErrorCode.D_110.format_message(get_class_path(instance_type)))
+                        raise TypeError(ErrorCode.D_110.format_message(class_path(instance_type)))
                 # 若类型对应名称只有一个则直接返回
                 elif len(instance_names) == 1:
                     return self._get_instance(next(iter(instance_names)))
@@ -147,13 +146,13 @@ class _Container:
                     if not ignore_errors:
                         # 类型匹配到多个实例名称
                         raise LookupError(ErrorCode.D_120.format_message(
-                            get_class_path(instance_type), "; ".join(instance_names)))
+                            class_path(instance_type), "; ".join(instance_names)))
             # 若类型未设置名称设置
             elif instance_name and instance_name in self._instance_cache:
                 # 匹配命中名称的实例
                 return self._get_instance(instance_name)
         error_hint = ErrorCode.D_130.format_message(
-            get_class_path(instance_type) if instance_type else "None", instance_name)
+            class_path(instance_type) if instance_type else "None", instance_name)
         # 是否忽略异常
         if not ignore_errors:
             # 若都无法匹配
@@ -193,8 +192,8 @@ class _Container:
             elif instance_cls and (instance_type := type(instance)) is not instance_cls:
                 # 由于参数组合不正确而无法判断实例类型
                 raise ValueError(ErrorCode.P_341.format_message(
-                    f",\tscope: {scope},\tinstance_cls: {get_class_path(instance_cls)},\t"
-                    f"instance_type: {get_class_path(instance_type)}"))
+                    f",\tscope: {scope},\tinstance_class: {class_path(instance_cls)},\t"
+                    f"instance_type: {class_path(instance_type)}"))
         elif scope == Scope.PROTOTYPE and instance_cls is None:
             # 由于参数组合不正确而无法判断实例类型
             raise ValueError(ErrorCode.P_341.format_message(f",\tscope: {scope},\tinstance_cls: None"))
@@ -214,7 +213,7 @@ class _Container:
                 self._type_index[instance_type := instance_cls if instance_cls else type(instance)].add(instance_name)
                 logger.info(LogPayload.encode(SysTag.SYSTEM,
                     f"{CORE_TAG}Register instance,\t"
-                    f"name: {instance_name},\tclass: {get_class_path(instance_type)},\tscope: {scope}"))
+                    f"name: {instance_name},\tclass: {class_path(instance_type)},\tscope: {scope}"))
             else:
                 logger.debug(LazyMessage(lambda: LogPayload.encode(SysTag.SYSTEM,
                     f"{CORE_TAG}Instance initialized,\t\n\tname: {instance_name},\t\n\tscope: {scope}")))
@@ -458,25 +457,36 @@ class Prop(BaseDescriptor[Any]):
     """ 获取配置的描述符
     """
     @validate_types
-    def __init__(self, key_path: str, /, *, default: Any = None,
-                 default_factory: Any = MISSING, process_func: Callable[[Any], Any] | None = None):
+    def __init__(self, key_path: str, /, *, default: Any = None, default_factory: Any = MISSING,
+                 process_func: Callable[[Any], Any] | None = None, res_type: type[T] | None = None):
         """
         :param key_path: 配置路线
         :param default: 若配置不存在的默认值
         :param default_factory: 默认值工厂（通常是类或者方法，如default_factory=dict）（默认MISSING）
-        :param process_func: 数据加工函数
+        :param process_func: 数据加工函数（默认值也会通过加工函数）
+        :param res_type: 指定的返回类型（通常为dataclass）
         """
         super().__init__()
         self._key_path = key_path
         self._default = default if default_factory is MISSING else default_factory()
         self._process_func = process_func
+        self._res_type = res_type
 
-    def get_value(self) -> Any:
+    def value(self) -> Any:
         """ 获取配置值
         """
-        value = environment.get_config_value(self._key_path, default=self._default)
-        # 加工函数处理数据
-        return value if self._process_func is None else self._process_func(value)
+        # 获取配置（由于要判断是否有默认值，无需设置default）
+        value = environment.get_config_value(self._key_path)
+        # 若参数为None则使用默认值
+        if value is None:
+            value = self._default
+        # 若设置函数则采用函数处理数据
+        if self._process_func:
+            value = self._process_func(value)
+        # 若设置返回类型且配置为dict则尝试填充对象
+        if self._res_type and isinstance(value, dict):
+            value = map_row(value, self._res_type, strict=True, error_hint=f",\tkey path: {self._key_path}")
+        return value
 
     def __get__(self, instance: Any, owner: Any = None) -> Any:
         """ 描述符对应属性被调用时
@@ -484,7 +494,7 @@ class Prop(BaseDescriptor[Any]):
         :param instance: 描述符宿主的实例
         :param owner: 描述符的宿主的类型
         """
-        return self.get_value()
+        return self.value()
 
     def __set__(self, instance: Any, value: Any):
         """ 设置参数

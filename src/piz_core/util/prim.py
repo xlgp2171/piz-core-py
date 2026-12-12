@@ -41,7 +41,7 @@ def default_string(value: Any, strip: bool = False) -> str:
 
 @validate_types
 def equals_ignore_case(value: str, another: str | None) -> bool:
-    """ 在忽略大小写的情况下字符换是否匹配
+    """ 在忽略大小写的情况下字符串是否匹配
 
     :param value: 源字符串
     :param another: 对比字符串

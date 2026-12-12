@@ -1,20 +1,19 @@
 """ 序列化（serialization）处理工具
 
-:version: 0.3.261109
+:version: 0.3.261212
 """
 import json
 import pickle
 from dataclasses import is_dataclass, fields
 from datetime import datetime
 from pathlib import Path
-from types import MappingProxyType
 from typing import Any
 
 from piz_core.const import ErrorCode
 from piz_core.deco import validate_types
 from piz_core.util.dt import format_datetime
 from piz_core.util.fs import get_resource_as_stream
-from piz_core.util.reflect import get_class_path
+from piz_core.util.reflect import class_path
 
 
 class JsonEncoder(json.JSONEncoder):
@@ -44,7 +43,7 @@ def read_object(value: str | Path, **kwargs) -> Any:
         return pickle.load(rf, **kwargs)
 
 @validate_types
-def dump_object(value: str | Path, data: Any, **kwargs):
+def write_object(value: str | Path, data: Any, **kwargs):
     """ 将 Python 对象通过 pickle 序列化后写入文件
 
     :param value: 目标文件路径
@@ -72,5 +71,5 @@ def dataclass_values(value: Any, *, error_hint: str = "") -> tuple:
     :raises TypeError: 非dataclass实例
     """
     if not is_dataclass(value):
-        raise TypeError(ErrorCode.P_310.format_message("dataclass", get_class_path(value), error_hint))
+        raise TypeError(ErrorCode.P_310.format_message("dataclass", class_path(value), error_hint))
     return tuple(getattr(value, field.name) for field in fields(value))
